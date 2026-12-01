@@ -3,7 +3,7 @@ pub mod posts;
 use crate::{Series, SourceRepo};
 pub use posts::{
     ARCHITECTURE_POST, FIRST_TOOL_CALL_POST, INTRO_POST, SKILLS_AND_CITATIONS_POST,
-    WHY_AND_WHAT_POST,
+    WHY_AND_WHAT_POST, WRITING_FILES_POST,
 };
 
 pub const SERIES: Series = Series {
@@ -20,6 +20,7 @@ pub const SERIES: Series = Series {
         WHY_AND_WHAT_POST,
         ARCHITECTURE_POST,
         FIRST_TOOL_CALL_POST,
+        WRITING_FILES_POST,
         SKILLS_AND_CITATIONS_POST,
     ],
 };
