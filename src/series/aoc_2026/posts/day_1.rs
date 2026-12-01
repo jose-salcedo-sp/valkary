@@ -64,7 +64,7 @@ pub fn solution() {
 }"#;
 
 const DAY_1_PART_2_EXCERPT: &str = r#"let mut sorted: Vec<_> = map.iter().collect();
-sorted.sort_by(|a, b| b.1.cmp(a.1));"#;
+sorted.sort_by(|a, b| a.1.cmp(b.1));"#;
 
 const BUFFER_EXCERPT: &str = r#"let mut count_buff = [0; 1000];"#;
 
