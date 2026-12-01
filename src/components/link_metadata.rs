@@ -8,6 +8,10 @@ pub(super) struct LinkMetadata {
 
 pub(super) fn find(href: &str) -> Option<LinkMetadata> {
     match href {
+        "https://adventofcode.com/2026" => Some(LinkMetadata {
+            title: "Advent of Code 2026",
+            icon_path: "/favicons/adventofcode-com-e01a0d325b.png",
+        }),
         "https://arxiv.org/html/2609.00006v1" => Some(LinkMetadata {
             title: "Harness Engineering:Anatomy, Architecture, and Evolution of Coding AgentsA Source-Code Study of Eleven Systems",
             icon_path: "/favicons/arxiv-org-f7a436a39e.png",

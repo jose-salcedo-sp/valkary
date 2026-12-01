@@ -1,3 +1,4 @@
+pub mod aoc_2026;
 pub mod harness;
 
 use leptos::prelude::AnyView;
@@ -46,7 +47,7 @@ impl Series {
     }
 }
 
-pub const SERIES: &[Series] = &[harness::SERIES];
+pub const SERIES: &[Series] = &[harness::SERIES, aoc_2026::SERIES];
 
 #[must_use]
 pub fn post_url(series: &Series, post: &Post) -> String {
