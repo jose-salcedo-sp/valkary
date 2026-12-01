@@ -1,4 +1,4 @@
-use crate::{CodeExcerpt, Mermaid, P, Post, Section, TocSection};
+use crate::{CodeExcerpt, Link, Mermaid, P, Post, Section, TocSection, site_url};
 use leptos::prelude::*;
 
 const WRITE_FILE_DIAGRAM: &str = r#"sequenceDiagram
@@ -17,8 +17,8 @@ const WRITE_FILE_DIAGRAM: &str = r#"sequenceDiagram
     Tools-->>Session: Tool result
     Session->>Model: Round 2 with read result
     Model-->>Session: Thinking trace, then write_file
-    Session->>Tools: Complete new contents
-    Tools->>Disk: Temp file, sync, rename
+    Session->>Tools: write_file(path, complete contents)
+    Tools->>Disk: Validate and replace file
     Disk-->>Tools: Write complete
     Tools-->>Session: overwrote, bytes, lines
     Session->>Model: Round 3 with write result
@@ -33,43 +33,7 @@ const TOOL_SPEC_EXCERPT: &str = r#"ToolRequest::WriteFile {
 never a diff, excerpt, or placeholder ... To change an existing file,
 read it first.""#;
 
-const WRITE_TARGET_EXCERPT: &str = r#"let joined = self.root.join(requested);
-let mut existing = joined.as_path();
-let mut target = loop {
-    match existing.canonicalize() {
-        Ok(resolved) => break resolved,
-        Err(error) if error.kind() == NotFound => {
-            missing.push(existing.file_name()?);
-            existing = existing.parent()?;
-        }
-        Err(error) => return Err(error),
-    }
-};
-
-target.starts_with(&self.root).then_some(target)"#;
-
-const ATOMIC_WRITE_EXCERPT: &str = r#"let mut file = OpenOptions::new()
-    .write(true)
-    .create_new(true)
-    .open(temp)?;
-file.write_all(contents.as_bytes())?;
-if let Some(permissions) = permissions {
-    file.set_permissions(permissions)?;
-}
-file.sync_all()?;
-drop(file);
-fs::rename(temp, target)"#;
-
-const CONTRACT_EXCERPT: &str = r#"contract::creates_then_overwrites(&FsTools::new(root)?);
-contract::creates_then_overwrites(&MemoryTools::default());
-
-contract::creates_parent_directories(tools);
-contract::rejects_escapes(tools);
-contract::rejects_contents_over_default_limit(tools);"#;
-
 const STEP_CLASS: &str = "font-semibold text-zinc-100";
-const TODO_CLASS: &str =
-    "my-5 rounded-lg border border-amber-700/60 bg-amber-950/30 px-4 py-3 text-amber-100";
 
 pub const WRITING_FILES_POST: Post = Post {
     slug: "writing-files",
@@ -87,15 +51,15 @@ pub const WRITING_FILES_POST: Post = Post {
         },
         TocSection {
             id: "safe-write",
-            title: "A Safe Write",
+            title: "The Write Boundary",
         },
         TocSection {
             id: "agent-loop",
             title: "Back Through the Agent Loop",
         },
         TocSection {
-            id: "testing",
-            title: "Testing Both Sides",
+            id: "where-we-stand",
+            title: "Where We Stand",
         },
     ],
     body: WritingFiles,
@@ -110,7 +74,7 @@ fn WritingFiles() -> AnyView {
                 <code>"write_file"</code>
                 " creates a UTF-8 text file or replaces one that already exists. That sounds like one call to "
                 <code>"std::fs::write"</code>
-                ", but giving a model write access means the boring details are the feature: what it may write, how a failed write behaves, and what the next model request learns about the result."
+                ", but giving a model write access changes the harness pipeline: the tool must constrain the mutation, report what changed, and feed that result into the next model round."
             </P>
 
             <Section title="Our First Write" id="our-first-write">
@@ -128,10 +92,17 @@ fn WritingFiles() -> AnyView {
                     ", bytes, and lines."
                 </P>
 
-                <div class=TODO_CLASS>
-                    <strong>"TODO (real run): "</strong>
-                    "Replace this callout with a screenshot and the prompt, model, context usage, number of rounds, and exact read/write chip numbers from a real Bonsai 2 9B run. The available screenshot uses the offline fake provider, so it is not evidence of the local model's behavior."
-                </div>
+                <img
+                    src=site_url("/post-imgs/harness/secret_number_write.png")
+                    alt="Secret number write"
+                    width="1920"
+                    height="1080"
+                    loading="lazy"
+                    decoding="async"
+                    class="w-full rounded-xl border border-zinc-800 object-cover transition duration-300 hover:scale-[1.01] motion-reduce:transition-none motion-reduce:hover:scale-100"
+                />
+
+                <P>"And if we check the file we can see that it did indeed write the number 7 to a new file called " <code>"secret_number.txt"</code> ". And that this model is not too bright to be honest hahaha. The secret number appears in the thinking traces and even when telling it not to disclose it to me because I wanted to guess it; it just put it behind parenthesis and called it a day."</P>
 
                 <P>
                     "The request boundary is also small. "
@@ -155,43 +126,24 @@ fn WritingFiles() -> AnyView {
                 </P>
 
                 <P>
-                    "Replacement creates another risk: a model can omit code it did not know was there. Both the tool description and the default system prompt say to read an existing file before rewriting it, send the complete contents, and never send a diff, excerpt, or "
-                    <code>"..."</code>
-                    " placeholder. This is guidance, not a lock. The executor does not keep a version from the read and compare it at write time, so another process can still change the file between those calls."
+                    "Replacement creates another risk: a model can omit code it did not know was there. Both the tool description and the default system prompt say to read an existing file before rewriting it, send the complete contents, and never send a diff, excerpt, or placeholder. But that is a risk that we will have to live with for now because I don't want to implement a diffing mechanism for now and we only really care about the concept, not so much the intricacies of how to implement it on this post."
                 </P>
-
-                <div class=TODO_CLASS>
-                    <strong>"TODO (author's opinion): "</strong>
-                    "Add why this simplicity-versus-token-cost trade-off feels right for the way you want to use Bonsai 2 9B, after trying it on your own files."
-                </div>
             </Section>
 
-            <Section title="A Safe Write" id="safe-write">
+            <Section title="The Write Boundary" id="safe-write">
                 <P>
-                    <span class=STEP_CLASS>"1. Stay inside the workspace. "</span>
-                    "The adapter starts from the canonical workspace root. For a write target that does not exist yet, it walks upward until it finds an existing ancestor, canonicalizes that ancestor, and then adds the missing plain path components back. The final target must still start with the workspace root. That rejects an absolute path outside the root, a "
-                    <code>".."</code>
-                    " escape, and a symlink whose existing ancestor points outside. It can still create missing parent directories for a valid path."
-                </P>
-                <CodeExcerpt code=WRITE_TARGET_EXCERPT/>
-
-                <P>
-                    <span class=STEP_CLASS>"2. Check before touching the target. "</span>
-                    "The complete contents are measured first and rejected when they exceed the 256 KiB write limit. A target that is already a directory is rejected too. If the target is an existing file, the adapter saves its permissions before writing anything."
+                    <span class=STEP_CLASS>"1. Validate the mutation. "</span>
+                    "Before touching a file, the tool checks that the target belongs to the workspace and that the complete contents fit within the write limit. Invalid requests become tool errors instead of filesystem changes. Valid requests may create missing parent directories, so creating a new nested file is still one tool call."
                 </P>
 
                 <P>
-                    <span class=STEP_CLASS>"3. Replace, do not stream into place. "</span>
-                    "The adapter creates a uniquely named temporary file in the target directory with "
-                    <code>"create_new"</code>
-                    ", writes every byte, applies the old permissions on an overwrite, calls "
-                    <code>"sync_all"</code>
-                    ", closes the handle, and renames the temp file over the target. A reader sees the old file or the new file rather than a half-written file. If any step fails, the adapter makes a best-effort attempt to remove its temp file and returns a typed error to the model."
+                    <span class=STEP_CLASS>"2. Replace the file as one operation. "</span>
+                    "The adapter prepares the complete replacement before swapping it into place. The meaningful guarantee for the harness is that a failed write does not leave a partially written target for the next read."
                 </P>
-                <CodeExcerpt code=ATOMIC_WRITE_EXCERPT/>
 
                 <P>
-                    "This is atomic replacement at the file level. The implementation does not sync the parent directory after the rename, so it does not claim stronger crash-durability guarantees than the code provides."
+                    <span class=STEP_CLASS>"3. Return the new state to the loop. "</span>
+                    "Success records whether the file was created or overwritten, along with its path and size. Failure returns a typed error. Either result becomes a tool message in the transcript, so the next inference reasons from the outcome of the mutation rather than assuming it worked."
                 </P>
             </Section>
 
@@ -227,32 +179,24 @@ fn WritingFiles() -> AnyView {
                 <Mermaid src=WRITE_FILE_DIAGRAM/>
             </Section>
 
-            <Section title="Testing Both Sides" id="testing">
-                <P>
-                    "The real filesystem and the fake are different adapters behind the same "
-                    <code>"ToolExecutor"</code>
-                    " port, so the important behavior is written once as a contract suite and run against both. The contract creates and overwrites a file, creates missing parent directories, rejects workspace escapes, and enforces the default size limit."
-                </P>
-                <CodeExcerpt code=CONTRACT_EXCERPT/>
+            <Section title="Where We Stand" id="where-we-stand">
+                <P>"Let's think about what our harness can do for now. It can only really read and write files in it's own root directory; which doesn't sound like much but it can technically write itself on the fly which is pretty futurstic. Also I don't know if you noticed, but when I asked the model weather the number was 7 it didn't make a tool call to read the file " <code>"secret_number.txt"</code> ". Some of you may already know but the model has \"memory\" which we call " <code>"context"</code> " and that's were the the model answered from. That's pretty cool right?"</P>
 
-                <P>
-                    <code>"FsTools"</code>
-                    " then adds tests for behavior only a disk can prove: no leftover temp files after a successful replacement, a configurable limit, directory targets, absolute paths outside the root, symlink escapes, and permission preservation on Unix. "
-                    <code>"MemoryTools"</code>
-                    " stores files behind a shared "
-                    <code>"Arc<Mutex<...>>"</code>
-                    ", normalizes paths lexically, and lets a test inspect the file after the session finishes."
-                </P>
+                <P>"It is also the reason we can \"poison\" the model's memory. I went ahead and manually changed the number to 2 in the file before asking the model weather the number was 7. And the model answered that the number was 7. Then I asked him to verify and Bonsai 2 9B (after double checking) came back with the correct answer. Although it was pretty confused by it's thinking traces"</P>
 
-                <P>
-                    "Finally, the session test scripts the complete turn: "
-                    <code>"read_file"</code>
-                    ", then "
-                    <code>"write_file"</code>
-                    ", then a final answer. It checks the fake's new contents, the emitted "
-                    <code>"FileWrite"</code>
-                    ", all three model requests, and both tool results. That is the useful boundary for the feature. The same loop is tested without opening a window, while the adapter contract keeps the fake honest enough that those tests still describe the real tool."
-                </P>
+                <img
+                    src=site_url("/post-imgs/harness/secret_number_read.png")
+                    alt="Secret number read"
+                    width="1920"
+                    height="1080"
+                    loading="lazy"
+                    decoding="async"
+                    class="w-full rounded-xl border border-zinc-800 object-cover transition duration-300 hover:scale-[1.01] motion-reduce:transition-none motion-reduce:hover:scale-100"
+                />
+
+                <P>"It may seem like something small only someone with the malicious intent of confusing the model would do. But think about it this way: in a hanress like Cursor/Codex/Claude Code you can launch dozens of subagents all running different models, all working on their separate features and if you are not careful one bad write could poison the entire agentic context. Every agent could start writing code based on a faulty assumption or a stale file."</P>
+
+                <P>"That is one of the reasons most agentic savants are promoting the use of: " <code>"git worktrees"</code> ", " <code>"harness memory systems"</code> " and " <code>"version control"</code> " accross multiple agents at the same time. One particular example I found really interesting was Zed's " <Link href="https://delta.dev/" title="Delta" /> " which helps in keeping the context of agents and subagents in sync with a version control system that is engineered towards agentic workflows."</P>
             </Section>
         </div>
     }

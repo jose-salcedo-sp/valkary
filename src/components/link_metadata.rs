@@ -16,6 +16,10 @@ pub(super) fn find(href: &str) -> Option<LinkMetadata> {
             title: "Harness Engineering:Anatomy, Architecture, and Evolution of Coding AgentsA Source-Code Study of Eleven Systems",
             icon_path: "/favicons/arxiv-org-f7a436a39e.png",
         }),
+        "https://delta.dev/" => Some(LinkMetadata {
+            title: "Delta — The code forge built for agents",
+            icon_path: "/favicons/delta-dev-58a0ff68df.svg",
+        }),
         "https://github.com/ggml-org/llama.cpp" => Some(LinkMetadata {
             title: "GitHub - ggml-org/llama.cpp: LLM inference in C/C++ · GitHub",
             icon_path: "/favicons/github-com-996e1f714b.png",

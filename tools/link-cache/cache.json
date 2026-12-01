@@ -6,6 +6,9 @@
     "https://arxiv.org/html/2609.00006v1": {
       "title": "Harness Engineering:Anatomy, Architecture, and Evolution of Coding AgentsA Source-Code Study of Eleven Systems"
     },
+    "https://delta.dev/": {
+      "title": "Delta — The code forge built for agents"
+    },
     "https://github.com/ggml-org/llama.cpp": {
       "title": "GitHub - ggml-org/llama.cpp: LLM inference in C/C++ · GitHub"
     },
@@ -55,6 +58,9 @@
     },
     "https://arxiv.org": {
       "icon_path": "/favicons/arxiv-org-f7a436a39e.png"
+    },
+    "https://delta.dev": {
+      "icon_path": "/favicons/delta-dev-58a0ff68df.svg"
     },
     "https://github.com": {
       "icon_path": "/favicons/github-com-996e1f714b.png"
